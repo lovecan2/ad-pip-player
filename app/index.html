@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: http: https:; media-src 'self' file: http: https: blob: data:; connect-src 'self' file: http: https: blob: data:; worker-src 'self' blob:; frame-src https: http:;">
+  <title>AdPip</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-mode="none">
+  <div id="card">
+    <!-- 画面区域 -->
+    <div id="stage">
+      <video id="video" playsinline></video>
+
+      <div id="webview-wrap">
+        <webview id="webview" partition="persist:adpip"></webview>
+      </div>
+
+      <!-- 未播放视频时：一张“逼真”的假广告素材 -->
+      <div id="placeholder">
+        <div class="ph-blob ph-blob-a"></div>
+        <div class="ph-blob ph-blob-b"></div>
+        <div class="ph-grid"></div>
+        <div class="ph-shine"></div>
+        <div class="ph-emoji" id="ph-emoji">⚔️</div>
+        <div class="ph-content">
+          <div class="ph-tag" id="ph-tag">限时福利</div>
+          <div class="ph-title" id="ph-title">冰雪高爆传奇</div>
+          <div class="ph-sub" id="ph-sub">登录就送 648 礼包 · 爆率全开</div>
+        </div>
+        <div class="ph-corner">点击查看详情 ›</div>
+        <div class="ph-hint">点击选择视频 · 可直接拖入文件 · 粘贴链接</div>
+      </div>
+
+      <!-- 广告外壳元素（叠在画面上） -->
+      <div id="badge" class="ad-badge">广告<span class="badge-arrow">▾</span></div>
+      <button id="btn-close" class="ad-close" title="关闭广告">×</button>
+
+      <!-- 悬浮播放控制 -->
+      <div id="controls">
+        <button id="btn-play" class="ctrl-btn" title="播放 / 暂停 (空格)">
+          <svg id="ico-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        </button>
+        <span id="time">00:00 / 00:00</span>
+        <div class="ctrl-spacer"></div>
+        <button id="btn-mute" class="ctrl-btn" title="静音 (M)">
+          <svg id="ico-vol" viewBox="0 0 24 24">
+            <path d="M3 9v6h4l5 5V4L7 9H3z"/>
+            <path class="vol-wave" d="M15.5 8.5a5 5 0 0 1 0 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="vol-wave" d="M18.3 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+            <path class="vol-x" d="M16 9.5l5 5M21 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <button id="btn-settings" class="ctrl-btn" title="设置">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </button>
+      </div>
+      <div id="seek"><div id="seek-fill"></div></div>
+    </div>
+
+    <!-- 底部“广告”信息条 -->
+    <div id="ad-footer">
+      <div class="ad-icon" id="ad-icon">⚔️</div>
+      <div class="ad-text">
+        <div class="ad-title" id="ad-title">冰雪高爆传奇</div>
+        <div class="ad-sub" id="ad-sub">上线送满级VIP · 装备全靠打</div>
+      </div>
+      <button class="ad-cta" id="ad-cta" title="广告位招租中">立即下载</button>
+    </div>
+
+    <!-- 设置面板 -->
+    <div id="settings" aria-hidden="true">
+      <header class="set-head">
+        <div class="set-head-left">
+          <div class="set-logo">A</div>
+          <div>
+            <div class="set-title">广告画中画 <span class="set-ver">AdPip 1.0</span></div>
+            <div class="set-sub">右下角弹窗广告伪装的画中画播放器</div>
+          </div>
+        </div>
+        <button id="btn-set-close" class="set-close" title="完成">×</button>
+      </header>
+
+      <div class="set-body">
+        <div class="set-grid">
+          <div class="set-col">
+            <section class="sec">
+              <div class="sec-title"><span class="dot dot-blue"></span>视频源</div>
+              <div class="btn-row">
+                <button id="btn-pick" class="btn btn-primary">选择本地视频</button>
+                <button id="btn-clip" class="btn btn-ghost">读取剪贴板</button>
+              </div>
+              <input id="inp-url" class="inp" placeholder="粘贴视频直链（.mp4 / .m3u8）或网页链接（B站等）" spellcheck="false">
+              <div class="row row-tight">
+                <select id="sel-urlmode" class="sel">
+                  <option value="auto">自动识别链接类型</option>
+                  <option value="media">当作视频直链播放</option>
+                  <option value="page">当作网页打开</option>
+                </select>
+                <button id="btn-play-url" class="btn btn-primary btn-sm">播放</button>
+              </div>
+              <div class="row">
+                <span>自动解析 B 站 / YouTube 为内嵌播放器</span>
+                <label class="switch"><input type="checkbox" id="sw-embed"><i></i></label>
+              </div>
+              <div class="sec-sub">最近播放</div>
+              <div id="history" class="history"></div>
+            </section>
+
+            <section class="sec">
+              <div class="sec-title"><span class="dot dot-cyan"></span>网页画面微调<span class="tip">网页模式生效</span></div>
+              <div class="slider-row"><span>缩放</span><input type="range" id="rng-zoom" min="0.5" max="2.5" step="0.05"><b id="val-zoom">1.00</b></div>
+              <div class="slider-row"><span>左右偏移</span><input type="range" id="rng-panx" min="-100" max="100" step="1"><b id="val-panx">0</b></div>
+              <div class="slider-row"><span>上下偏移</span><input type="range" id="rng-pany" min="-100" max="100" step="1"><b id="val-pany">0</b></div>
+              <div class="btn-row">
+                <button id="btn-web-reset" class="btn btn-ghost btn-sm">重置画面</button>
+              </div>
+            </section>
+          </div>
+
+          <div class="set-col">
+            <section class="sec">
+              <div class="sec-title"><span class="dot dot-pink"></span>广告伪装</div>
+              <div class="chips" id="preset-chips">
+                <button class="chip" data-preset="game">传奇游戏</button>
+                <button class="chip" data-preset="shop">购物秒杀</button>
+                <button class="chip" data-preset="novel">免费小说</button>
+                <button class="chip" data-preset="custom">自定义</button>
+              </div>
+              <div id="custom-fields" class="custom-fields">
+                <div class="field"><span>图标</span><input id="inp-ad-icon" class="inp inp-sm" maxlength="4"></div>
+                <div class="field"><span>主标题</span><input id="inp-ad-title" class="inp inp-sm" maxlength="30"></div>
+                <div class="field"><span>副标题</span><input id="inp-ad-sub" class="inp inp-sm" maxlength="40"></div>
+                <div class="field"><span>按钮文字</span><input id="inp-ad-cta" class="inp inp-sm" maxlength="10"></div>
+              </div>
+              <div class="row"><span>显示「广告」角标</span><label class="switch"><input type="checkbox" id="sw-badge"><i></i></label></div>
+              <div class="row"><span>显示「立即下载」按钮</span><label class="switch"><input type="checkbox" id="sw-cta"><i></i></label></div>
+              <div class="slider-row"><span>窗口不透明度</span><input type="range" id="rng-opacity" min="0.4" max="1" step="0.05"><b id="val-opacity">100%</b></div>
+            </section>
+
+            <section class="sec">
+              <div class="sec-title"><span class="dot dot-orange"></span>窗口与快捷键</div>
+              <div class="sec-sub">窗口尺寸</div>
+              <div class="chips" id="size-chips">
+                <button class="chip" data-size="320,230">小 320×230</button>
+                <button class="chip" data-size="420,300">中 420×300</button>
+                <button class="chip" data-size="520,370">大 520×370</button>
+              </div>
+              <div class="row"><span>始终置顶</span><label class="switch"><input type="checkbox" id="sw-top"><i></i></label></div>
+              <div class="hotkeys">
+                <div id="hk-toggle" data-label="显示 / 隐藏（老板键）"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>H</kbd><span>显示 / 隐藏（老板键）</span></div>
+                <div id="hk-playPause" data-label="播放 / 暂停"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>P</kbd><span>播放 / 暂停</span></div>
+                <div id="hk-mute" data-label="静音切换"><kbd>Ctrl</kbd><kbd>Alt</kbd><kbd>M</kbd><span>静音切换</span></div>
+              </div>
+              <div class="hintbox">点假广告的 <b>×</b> 只会隐藏并暂停播放；双击托盘图标或按 <b id="hint-toggle">Ctrl+Alt+H</b> 恢复。按住底部广告条可拖动窗口，拖右下角可调整大小。</div>
+            </section>
+
+            <div class="set-foot">
+              <button id="btn-quit" class="btn btn-danger btn-sm">退出 AdPip</button>
+              <span class="muted">真正退出，托盘图标也会消失</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <!-- 右下角缩放手柄 -->
+    <div id="grip" title="拖动调整大小"></div>
+  </div>
+
+  <script src="vendor/hls.min.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
