@@ -92,6 +92,25 @@ function setMode(m) {
   document.body.dataset.mode = m;
 }
 
+function syncMuteUI() {
+  let muted = false;
+  if (mode === 'page') {
+    try { muted = webview.isAudioMuted(); } catch { /* ignore */ }
+  } else {
+    muted = video.muted || video.volume === 0;
+  }
+  document.body.classList.toggle('is-muted', !!muted);
+}
+
+/* 放弃快捷键暂存的广告切换状态时，把网页音频恢复到临时静音前的状态 */
+function resetAdPauseState() {
+  if (adPausedMode === 'page' && adPagePrevMuted !== null) {
+    try { webview.setAudioMuted(!!adPagePrevMuted); } catch { /* ignore */ }
+  }
+  adPausedMode = null;
+  adPagePrevMuted = null;
+}
+
 function showToast(msg, ms = 1800) {
   if (!toastEl) return;
   toastEl.textContent = msg;
@@ -285,6 +304,7 @@ function leaveAdToPlayback() {
     requestAnimationFrame(applyWebTransform);
   }
   adPagePrevMuted = null;
+  syncMuteUI();
   return true;
 }
 
@@ -299,7 +319,7 @@ function setupVideoElement() {
   video.style.objectFit = S.playback.fit === 'cover' ? 'cover' : 'contain';
   video.volume = Math.min(1, Math.max(0, Number(S.playback.volume ?? 0.8)));
   video.muted = !!S.playback.muted;
-  document.body.classList.toggle('is-muted', video.muted || video.volume === 0);
+  syncMuteUI();
 }
 
 function startFile(path) {
@@ -339,10 +359,15 @@ function startPage(url) {
   }
   webviewLoadedUrl = target;
   try {
+    // 每次打开新的网页源都从“有声”开始，避免沿用上一次切广告留下的静音状态
+    webview.setAudioMuted(false);
+  } catch { /* ignore */ }
+  try {
     webview.src = target;
   } catch {
     showToast('网页加载失败');
   }
+  syncMuteUI();
   requestAnimationFrame(applyWebTransform);
 }
 
@@ -383,9 +408,8 @@ async function playSource(type, value, opts = {}) {
   value = String(value === undefined || value === null ? '' : value).trim();
   if (!value) return;
 
-  // 切换新播放源时，丢弃之前快捷键暂存的广告切换状态
-  adPausedMode = null;
-  adPagePrevMuted = null;
+  // 切换新播放源时，丢弃之前快捷键暂存的广告切换状态（并恢复被临时静音的网页音频）
+  resetAdPauseState();
 
   if (type === 'file') {
     startFile(value);
@@ -461,6 +485,7 @@ function toggleMute() {
     try {
       const next = !webview.isAudioMuted();
       webview.setAudioMuted(next);
+      syncMuteUI();
       showToast(next ? '已静音' : '取消静音');
     } catch { /* ignore */ }
   }
@@ -719,8 +744,12 @@ function bindUI() {
         );
       } catch { /* ignore */ }
       applyWebTransform();
+      syncMuteUI();
     });
-    webview.addEventListener('did-finish-load', () => applyWebTransform());
+    webview.addEventListener('did-finish-load', () => {
+      applyWebTransform();
+      syncMuteUI();
+    });
     webview.addEventListener('did-fail-load', (e) => {
       if (e.isMainFrame && e.errorCode !== -3 && mode === 'page') {
         showToast('网页加载失败：' + (e.errorDescription || e.errorCode));

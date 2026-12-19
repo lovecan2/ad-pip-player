@@ -12,7 +12,7 @@
 
 
 
-1. 运行 `npm run dist` 构建（或使用已打包好的 `dist/AdPip-1.0.3-win32-x64.zip`）后解压，双击文件夹里的 `AdPip.exe`（免安装）。
+1. 运行 `npm run dist` 构建（或使用已打包好的 `dist/AdPip-1.0.4-win32-x64.zip`）后解压，双击文件夹里的 `AdPip.exe`（免安装）。
 
 * 程序没有购买代码签名证书，首次运行 Windows 可能提示「已保护你的电脑」，点「更多信息 → 仍要运行」即可。
 
