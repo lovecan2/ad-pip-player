@@ -37,5 +37,6 @@ contextBridge.exposeInMainWorld('adapi', {
   onWillHide: (cb) => on('window:will-hide', cb),
   onDidShow: (cb) => on('window:did-show', cb),
   onHotkeyPlayPause: (cb) => on('hotkey:playpause', cb),
-  onHotkeyMute: (cb) => on('hotkey:mute', cb)
+  onHotkeyMute: (cb) => on('hotkey:mute', cb),
+  onShowAdPlaceholder: (cb) => on('ui:show-ad-placeholder', cb)
 });

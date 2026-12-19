@@ -11,7 +11,11 @@ const pkg = require('../package.json');
 
 (async () => {
   const root = path.join(__dirname, '..');
-  const out = path.join(root, 'dist');
+  // 可选：node scripts/build.js --out <目录>（默认 dist）
+  const outArgIdx = process.argv.indexOf('--out');
+  const out = outArgIdx > -1 && process.argv[outArgIdx + 1]
+    ? path.resolve(process.argv[outArgIdx + 1])
+    : path.join(root, 'dist');
 
   const appPaths = await packager({
     dir: root,

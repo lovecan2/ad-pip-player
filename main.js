@@ -317,6 +317,13 @@ function refreshTray() {
     },
     { label: '选择视频文件…', click: () => { pickAndSend(); } },
     {
+      label: '恢复默认广告画面',
+      click: () => {
+        showWindow();
+        if (win && !win.isDestroyed()) win.webContents.send('ui:show-ad-placeholder');
+      }
+    },
+    {
       label: '打开设置…',
       click: () => {
         showWindow();

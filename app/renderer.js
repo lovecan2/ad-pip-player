@@ -244,6 +244,21 @@ function stopWebview() {
   try { webview.src = 'about:blank'; } catch { /* ignore */ }
 }
 
+/* 停止当前播放源，回到默认的假广告占位画面 */
+function showAdPlaceholder() {
+  stopWebview();
+  stopVideo();
+  clearTimeout(pendingStageClick);
+  wasPlayingBeforeHide = false;
+  setMode('none');
+  if (S) {
+    S.source.type = 'none';
+    S.source.value = '';
+    saveSource();
+  }
+  showToast('已恢复默认广告画面');
+}
+
 function setupVideoElement() {
   video.style.objectFit = S.playback.fit === 'cover' ? 'cover' : 'contain';
   video.volume = Math.min(1, Math.max(0, Number(S.playback.volume ?? 0.8)));
@@ -578,6 +593,13 @@ function bindUI() {
   placeholder.addEventListener('click', (e) => {
     e.stopPropagation();
     openSettings();
+  });
+
+  /* —— 停止播放：回到默认的广告占位画面 —— */
+  $('btn-show-ad').addEventListener('click', (e) => {
+    e.stopPropagation();
+    if (settingsOpen) closeSettings();
+    showAdPlaceholder();
   });
 
   /* —— 画面点击：单击播放/暂停，双击切换铺满/完整 —— */
@@ -921,6 +943,10 @@ function bindUI() {
   });
   adapi.onHotkeyMute(() => {
     if (!settingsOpen) toggleMute();
+  });
+  adapi.onShowAdPlaceholder(() => {
+    if (settingsOpen) closeSettings();
+    showAdPlaceholder();
   });
   adapi.onWillHide(() => {
     if (mode === 'video') {
