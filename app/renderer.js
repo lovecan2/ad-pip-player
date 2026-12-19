@@ -82,6 +82,8 @@ let toastTimer = null;
 let pendingStageClick = null;
 let quitArmed = false;
 let quitArmTimer = null;
+let adPausedMode = null; // 通过快捷键切到广告画面时，暂存原本的播放模式：video | page
+let adPagePrevMuted = null;
 
 /* ------------------------- 工具 ------------------------- */
 
@@ -244,19 +246,53 @@ function stopWebview() {
   try { webview.src = 'about:blank'; } catch { /* ignore */ }
 }
 
-/* 停止当前播放源，回到默认的假广告占位画面 */
-function showAdPlaceholder() {
-  stopWebview();
-  stopVideo();
-  clearTimeout(pendingStageClick);
-  wasPlayingBeforeHide = false;
-  setMode('none');
-  if (S) {
-    S.source.type = 'none';
-    S.source.value = '';
-    saveSource();
+/* 快捷键切换：广告画面 <-> 正在播放的视频（保留播放源与进度） */
+function enterAdFromPlayback() {
+  if (mode === 'video') {
+    adPausedMode = 'video';
+    try { video.pause(); } catch { /* ignore */ }
+  } else if (mode === 'page') {
+    adPausedMode = 'page';
+    try {
+      adPagePrevMuted = webview.isAudioMuted();
+      webview.setAudioMuted(true);
+      webview.executeJavaScript(
+        'document.querySelectorAll("video,audio").forEach(v => { try { v.pause(); } catch(e){} })'
+      ).catch(() => {});
+    } catch { /* ignore */ }
+  } else {
+    return false;
   }
-  showToast('已恢复默认广告画面');
+  clearTimeout(pendingStageClick);
+  setMode('none');
+  return true;
+}
+
+function leaveAdToPlayback() {
+  if (!adPausedMode) return false;
+  const target = adPausedMode;
+  adPausedMode = null;
+  setMode(target);
+  if (target === 'video') {
+    video.play().catch(() => {});
+  } else {
+    try {
+      if (adPagePrevMuted !== null) webview.setAudioMuted(adPagePrevMuted);
+      webview.executeJavaScript(
+        'document.querySelectorAll("video,audio").forEach(v => { try { v.play().catch(()=>{}); } catch(e){} })'
+      ).catch(() => {});
+    } catch { /* ignore */ }
+    requestAnimationFrame(applyWebTransform);
+  }
+  adPagePrevMuted = null;
+  return true;
+}
+
+function toggleAdMode() {
+  if (adPausedMode) return leaveAdToPlayback();
+  if (mode === 'video' || mode === 'page') return enterAdFromPlayback();
+  showToast('还没有正在播放的视频');
+  return false;
 }
 
 function setupVideoElement() {
@@ -346,6 +382,10 @@ function addHistory(type, value) {
 async function playSource(type, value, opts = {}) {
   value = String(value === undefined || value === null ? '' : value).trim();
   if (!value) return;
+
+  // 切换新播放源时，丢弃之前快捷键暂存的广告切换状态
+  adPausedMode = null;
+  adPagePrevMuted = null;
 
   if (type === 'file') {
     startFile(value);
@@ -458,7 +498,7 @@ async function refreshHotkeyStatus() {
   let st = {};
   try { st = await adapi.getHotkeyStatus(); } catch { /* ignore */ }
   const accs = st.accelerators || {};
-  for (const key of ['toggle', 'playPause', 'mute']) {
+  for (const key of ['toggle', 'adSwitch', 'playPause', 'mute']) {
     const el = $('hk-' + key);
     if (!el) continue;
     el.classList.toggle('bad', st[key] === false);
@@ -476,6 +516,8 @@ async function refreshHotkeyStatus() {
   }
   const hint = $('hint-toggle');
   if (hint && accs.toggle) hint.textContent = accs.toggle.replace(/Control/g, 'Ctrl');
+  const hintAd = $('hint-adswitch');
+  if (hintAd && accs.adSwitch) hintAd.textContent = accs.adSwitch.replace(/Control/g, 'Ctrl');
 }
 
 async function refreshSizeChips() {
@@ -593,13 +635,6 @@ function bindUI() {
   placeholder.addEventListener('click', (e) => {
     e.stopPropagation();
     openSettings();
-  });
-
-  /* —— 停止播放：回到默认的广告占位画面 —— */
-  $('btn-show-ad').addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (settingsOpen) closeSettings();
-    showAdPlaceholder();
   });
 
   /* —— 画面点击：单击播放/暂停，双击切换铺满/完整 —— */
@@ -944,9 +979,8 @@ function bindUI() {
   adapi.onHotkeyMute(() => {
     if (!settingsOpen) toggleMute();
   });
-  adapi.onShowAdPlaceholder(() => {
-    if (settingsOpen) closeSettings();
-    showAdPlaceholder();
+  adapi.onHotkeyAdSwitch(() => {
+    if (!settingsOpen) toggleAdMode();
   });
   adapi.onWillHide(() => {
     if (mode === 'video') {

@@ -1,7 +1,7 @@
 {
   "name": "ad-pip-player",
   "productName": "AdPip",
-  "version": "1.0.1",
+  "version": "1.0.3",
   "description": "右下角广告伪装的画中画视频播放器",
   "main": "main.js",
   "author": "AdPip",

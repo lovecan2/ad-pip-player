@@ -68,6 +68,7 @@ let hotkeyStatus = {};
 
 const HOTKEY_CANDIDATES = {
   toggle: ['Control+Alt+H', 'Control+Shift+H', 'Control+Alt+F9'],
+  adSwitch: ['Control+Alt+G', 'Control+Alt+J', 'Control+Shift+G'],
   playPause: ['Control+Alt+P', 'Control+Alt+Space', 'Control+Shift+Alt+P'],
   mute: ['Control+Alt+M', 'Control+Shift+Alt+M', 'Control+Alt+U']
 };
@@ -317,13 +318,6 @@ function refreshTray() {
     },
     { label: '选择视频文件…', click: () => { pickAndSend(); } },
     {
-      label: '恢复默认广告画面',
-      click: () => {
-        showWindow();
-        if (win && !win.isDestroyed()) win.webContents.send('ui:show-ad-placeholder');
-      }
-    },
-    {
       label: '打开设置…',
       click: () => {
         showWindow();
@@ -376,7 +370,8 @@ function onHotkey(key) {
     return;
   }
   if (!win || win.isDestroyed() || !win.isVisible()) return;
-  if (key === 'playPause') win.webContents.send('hotkey:playpause');
+  if (key === 'adSwitch') win.webContents.send('hotkey:adswitch');
+  else if (key === 'playPause') win.webContents.send('hotkey:playpause');
   else if (key === 'mute') win.webContents.send('hotkey:mute');
 }
 
